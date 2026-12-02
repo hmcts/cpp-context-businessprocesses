@@ -68,6 +68,7 @@ public class CaseHearingResultedEventProcessor {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CaseHearingResultedEventProcessor.class);
     private static final String JUDICIAL_RESULT_PROMPTS = "judicialResultPrompts";
+    private static final String FEATURE_FLAG_SEND_DOCUMENTS_TO_PRISON = "camunda-send-documents-to-prison";
 
     private static final Set<String> CJS_RESULT_CODE_FOR_SENDING_DOCUMENTS_TO_PRISON = Stream.of("1002", "1007", "1024", "1081", "1088", "1507", "3132", "4046", "4049", "4051")
             .collect(Collectors.toSet());
@@ -176,9 +177,9 @@ public class CaseHearingResultedEventProcessor {
      * so that the remaining steps (e.g. removing DDJ access) are unaffected.
      */
     private boolean isSendDocumentsToPrisonTaskEnabled(final String caseId, final String hearingId) {
-        final boolean enabled = featureControlGuard.isFeatureEnabled(TASK_NAME_SEND_DOCUMENTS_TO_PRISON);
+        final boolean enabled = featureControlGuard.isFeatureEnabled(FEATURE_FLAG_SEND_DOCUMENTS_TO_PRISON);
         if (!enabled) {
-            LOGGER.debug("Feature '{}' is disabled - not creating task for caseId {}, hearingId {}", TASK_NAME_SEND_DOCUMENTS_TO_PRISON, caseId, hearingId);
+            LOGGER.debug("Feature '{}' is disabled - not creating {} task for caseId {}, hearingId {}", FEATURE_FLAG_SEND_DOCUMENTS_TO_PRISON, TASK_NAME_SEND_DOCUMENTS_TO_PRISON, caseId, hearingId);
         }
         return enabled;
     }

@@ -43,6 +43,7 @@ public class SendDocumentsToPrisonIT {
     private static final String SEND_DOCUMENTS_TO_PRISON = "Send_documents_to_prison";
     private static final String SEND_DOCUMENTS_TO_PRISON_NAME = "Send_documents_to_prison";
     private static final String SEND_DOCUMENTS_TO_PRISON_DEFINITION_KEY = "Send_documents_to_prison";
+    private static final String SEND_DOCUMENTS_TO_PRISON_FEATURE = "camunda-send-documents-to-prison";
 
     private static final String USER_ID = randomUUID().toString();
     private static final String CASE_ID = randomUUID().toString();
@@ -58,7 +59,7 @@ public class SendDocumentsToPrisonIT {
 
     @Test
     public void shouldStartHearingResultedProcessWithSendDocumentToPrison() {
-        final ImmutableMap<String, Boolean> features = of("camunda-progression-hearing-resulted", true, SEND_DOCUMENTS_TO_PRISON, true);
+        final ImmutableMap<String, Boolean> features = of("camunda-progression-hearing-resulted", true, SEND_DOCUMENTS_TO_PRISON_FEATURE, true);
         FeatureStubber.clearCache("businessprocesses");
         stubFeaturesFor("businessprocesses", features);
 
@@ -117,7 +118,7 @@ public class SendDocumentsToPrisonIT {
 
     @Test
     public void shouldStartHearingResultedProcessWithoutSendDocumentToPrisonTaskWhenFeatureIsDisabled() {
-        final ImmutableMap<String, Boolean> features = of("camunda-progression-hearing-resulted", true, SEND_DOCUMENTS_TO_PRISON, false);
+        final ImmutableMap<String, Boolean> features = of("camunda-progression-hearing-resulted", true, SEND_DOCUMENTS_TO_PRISON_FEATURE, false);
         FeatureStubber.clearCache("businessprocesses");
         stubFeaturesFor("businessprocesses", features);
 
