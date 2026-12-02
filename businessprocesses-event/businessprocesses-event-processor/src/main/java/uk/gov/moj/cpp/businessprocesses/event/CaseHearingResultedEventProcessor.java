@@ -68,6 +68,7 @@ public class CaseHearingResultedEventProcessor {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CaseHearingResultedEventProcessor.class);
     private static final String JUDICIAL_RESULT_PROMPTS = "judicialResultPrompts";
+    private static final String FEATURE_FLAG_SEND_DOCUMENTS_TO_PRISON = "camunda-send-documents-to-prison";
 
     private static final Set<String> CJS_RESULT_CODE_FOR_SENDING_DOCUMENTS_TO_PRISON = Stream.of("1002", "1007", "1024", "1081", "1088", "1507", "3132", "4046", "4049", "4051")
             .collect(Collectors.toSet());
@@ -132,7 +133,7 @@ public class CaseHearingResultedEventProcessor {
         final JsonArray defendants = prosecutionCase.getJsonArray("defendants");
 
         final List<CaseHearingResultedDefendantDetails> caseHearingResultedDefendantDetailsList = getDefendantDetailsWhichHasCjsResultCodeForSendingDocumentsToPrison(defendants);
-        final boolean hasCustodialResults = !caseHearingResultedDefendantDetailsList.isEmpty();
+        final boolean hasCustodialResults = !caseHearingResultedDefendantDetailsList.isEmpty() && isSendDocumentsToPrisonTaskEnabled(caseId, hearingId);
 
         final Map<String, Object> processVariables = taskTypeService.getTaskVariablesFromRefData(TASK_NAME_SEND_DOCUMENTS_TO_PRISON, caseId, hearingDate, null);
 
@@ -168,6 +169,19 @@ public class CaseHearingResultedEventProcessor {
         final String caseIdHearingIdUUID = buildCaseHearingId(hearingId, caseId);
         runtimeService.startProcessInstanceByKey(BPMN_PROCESS_CASE_RESULTS, caseIdHearingIdUUID, processVariables);
         LOGGER.info("New Case Resulted Process Started for caseId {},  hearingId {}, businessKey {} ", caseId, hearingId, caseIdHearingIdUUID);
+    }
+
+    /**
+     * The automated "Remand ancillary documents - Send" task (Send_documents_to_prison) is only
+     * created while its feature is enabled. When disabled, the case-results process still starts
+     * so that the remaining steps (e.g. removing DDJ access) are unaffected.
+     */
+    private boolean isSendDocumentsToPrisonTaskEnabled(final String caseId, final String hearingId) {
+        final boolean enabled = featureControlGuard.isFeatureEnabled(FEATURE_FLAG_SEND_DOCUMENTS_TO_PRISON);
+        if (!enabled) {
+            LOGGER.debug("Feature '{}' is disabled - not creating {} task for caseId {}, hearingId {}", FEATURE_FLAG_SEND_DOCUMENTS_TO_PRISON, TASK_NAME_SEND_DOCUMENTS_TO_PRISON, caseId, hearingId);
+        }
+        return enabled;
     }
 
     /**

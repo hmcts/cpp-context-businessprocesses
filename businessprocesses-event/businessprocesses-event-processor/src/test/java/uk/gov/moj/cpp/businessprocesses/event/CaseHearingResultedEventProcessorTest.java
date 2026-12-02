@@ -69,6 +69,7 @@ public class CaseHearingResultedEventProcessorTest {
 
     private static final String REMOVE_DDJ_FROM_HEARING_TASK_NAME = "Remove_DDJ_from_hearing";
     private static final String SEND_DOCUMENTS_TO_PRISON_TASK_NAME = "Send_documents_to_prison";
+    private static final String SEND_DOCUMENTS_TO_PRISON_FEATURE = "camunda-send-documents-to-prison";
 
     private static final String DEEP_LINK = "deepLink";
     private static final String WORK_QUEUE_FIELD = "workQueue";
@@ -308,6 +309,33 @@ public class CaseHearingResultedEventProcessorTest {
         assertThat(processVariables.get(WORK_QUEUE_FIELD), is(WORK_QUEUE));
         assertThat(processVariables.get(COURT_CODES), is("B01LY00"));
         assertThat(processVariables.get(CUSTODY_TIME_LIMIT), is(CUSTODY_TIME_LIMIT_VAL));
+    }
+
+    @ParameterizedTest
+    @MethodSource("sendDocumentToPrisonResultCodesProvider")
+    void shouldNotCreateSendDocumentsToPrisonTaskWhenFeatureIsDisabled(String cjsCode) {
+
+        // Given
+        when(featureControlGuard.isFeatureEnabled(SEND_DOCUMENTS_TO_PRISON_FEATURE)).thenReturn(false);
+        final JsonObject eventPayload = getEventPayloadForSendDocumentsToPrison(CASE_HEARING_RESULTED_JSON, HEARING_ID, "CROWN", PROSECUTION_CASE_ID1, PROSECUTION_CASE_ID2, PROSECUTION_CASE_ID3, "INACTIVE", cjsCode);
+
+        // when
+        caseHearingResultedEventProcessor.handleHearingResultedProcessor((envelopeFrom(metadataWithRandomUUID("public.progression.hearing-resulted"), eventPayload)));
+
+        // Then the case-results process still starts (DDJ removal is unaffected) but without the send-documents-to-prison task
+        verify(featureControlGuard).isFeatureEnabled(SEND_DOCUMENTS_TO_PRISON_FEATURE);
+        verify(runtimeService, times(1)).startProcessInstanceByKey(Mockito.eq(CASE_HEARING_RESULTS_BPMN_PROCESS_NAME), Mockito.eq(CASE_HEARING_ID1), processVariablesCaptor1.capture());
+
+        final Map processVariables = processVariablesCaptor1.getValue();
+        assertThat(processVariables.size(), is(12));
+        assertThat(processVariables.get(HAS_CUSTODIAL_RESULTS), is(false));
+        assertThat(processVariables.get(CASE_ID), is(PROSECUTION_CASE_ID1));
+        assertThat(processVariables.get(JURISDICTION), is("CROWN"));
+        assertThat(processVariables.containsKey(DEFENDANT_ID), is(false));
+        assertThat(processVariables.containsKey(PRISON_NAME), is(false));
+        assertThat(processVariables.containsKey(CASE_URN), is(false));
+        assertThat(processVariables.get(WORK_QUEUE_FIELD), is(WORK_QUEUE));
+        assertThat(processVariables.get(COURT_CODES), is("B01LY00"));
     }
 
     @ParameterizedTest
