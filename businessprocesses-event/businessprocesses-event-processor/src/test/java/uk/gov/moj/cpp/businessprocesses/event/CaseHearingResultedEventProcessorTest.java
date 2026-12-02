@@ -312,6 +312,33 @@ public class CaseHearingResultedEventProcessorTest {
 
     @ParameterizedTest
     @MethodSource("sendDocumentToPrisonResultCodesProvider")
+    void shouldNotCreateSendDocumentsToPrisonTaskWhenFeatureIsDisabled(String cjsCode) {
+
+        // Given
+        when(featureControlGuard.isFeatureEnabled(SEND_DOCUMENTS_TO_PRISON_TASK_NAME)).thenReturn(false);
+        final JsonObject eventPayload = getEventPayloadForSendDocumentsToPrison(CASE_HEARING_RESULTED_JSON, HEARING_ID, "CROWN", PROSECUTION_CASE_ID1, PROSECUTION_CASE_ID2, PROSECUTION_CASE_ID3, "INACTIVE", cjsCode);
+
+        // when
+        caseHearingResultedEventProcessor.handleHearingResultedProcessor((envelopeFrom(metadataWithRandomUUID("public.progression.hearing-resulted"), eventPayload)));
+
+        // Then the case-results process still starts (DDJ removal is unaffected) but without the send-documents-to-prison task
+        verify(featureControlGuard).isFeatureEnabled(SEND_DOCUMENTS_TO_PRISON_TASK_NAME);
+        verify(runtimeService, times(1)).startProcessInstanceByKey(Mockito.eq(CASE_HEARING_RESULTS_BPMN_PROCESS_NAME), Mockito.eq(CASE_HEARING_ID1), processVariablesCaptor1.capture());
+
+        final Map processVariables = processVariablesCaptor1.getValue();
+        assertThat(processVariables.size(), is(12));
+        assertThat(processVariables.get(HAS_CUSTODIAL_RESULTS), is(false));
+        assertThat(processVariables.get(CASE_ID), is(PROSECUTION_CASE_ID1));
+        assertThat(processVariables.get(JURISDICTION), is("CROWN"));
+        assertThat(processVariables.containsKey(DEFENDANT_ID), is(false));
+        assertThat(processVariables.containsKey(PRISON_NAME), is(false));
+        assertThat(processVariables.containsKey(CASE_URN), is(false));
+        assertThat(processVariables.get(WORK_QUEUE_FIELD), is(WORK_QUEUE));
+        assertThat(processVariables.get(COURT_CODES), is("B01LY00"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("sendDocumentToPrisonResultCodesProvider")
     void shouldStartCaseResultedProcessForCrownHearingWithAllResultsFinalForCase(String cjsCode) {
 
         // Given

@@ -132,7 +132,7 @@ public class CaseHearingResultedEventProcessor {
         final JsonArray defendants = prosecutionCase.getJsonArray("defendants");
 
         final List<CaseHearingResultedDefendantDetails> caseHearingResultedDefendantDetailsList = getDefendantDetailsWhichHasCjsResultCodeForSendingDocumentsToPrison(defendants);
-        final boolean hasCustodialResults = !caseHearingResultedDefendantDetailsList.isEmpty();
+        final boolean hasCustodialResults = !caseHearingResultedDefendantDetailsList.isEmpty() && isSendDocumentsToPrisonTaskEnabled(caseId, hearingId);
 
         final Map<String, Object> processVariables = taskTypeService.getTaskVariablesFromRefData(TASK_NAME_SEND_DOCUMENTS_TO_PRISON, caseId, hearingDate, null);
 
@@ -168,6 +168,19 @@ public class CaseHearingResultedEventProcessor {
         final String caseIdHearingIdUUID = buildCaseHearingId(hearingId, caseId);
         runtimeService.startProcessInstanceByKey(BPMN_PROCESS_CASE_RESULTS, caseIdHearingIdUUID, processVariables);
         LOGGER.info("New Case Resulted Process Started for caseId {},  hearingId {}, businessKey {} ", caseId, hearingId, caseIdHearingIdUUID);
+    }
+
+    /**
+     * The automated "Remand ancillary documents - Send" task (Send_documents_to_prison) is only
+     * created while its feature is enabled. When disabled, the case-results process still starts
+     * so that the remaining steps (e.g. removing DDJ access) are unaffected.
+     */
+    private boolean isSendDocumentsToPrisonTaskEnabled(final String caseId, final String hearingId) {
+        final boolean enabled = featureControlGuard.isFeatureEnabled(TASK_NAME_SEND_DOCUMENTS_TO_PRISON);
+        if (!enabled) {
+            LOGGER.debug("Feature '{}' is disabled - not creating task for caseId {}, hearingId {}", TASK_NAME_SEND_DOCUMENTS_TO_PRISON, caseId, hearingId);
+        }
+        return enabled;
     }
 
     /**

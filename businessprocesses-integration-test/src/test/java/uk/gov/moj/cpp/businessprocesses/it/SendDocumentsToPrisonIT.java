@@ -58,7 +58,7 @@ public class SendDocumentsToPrisonIT {
 
     @Test
     public void shouldStartHearingResultedProcessWithSendDocumentToPrison() {
-        final ImmutableMap<String, Boolean> features = of( "camunda-progression-hearing-resulted", true);
+        final ImmutableMap<String, Boolean> features = of("camunda-progression-hearing-resulted", true, SEND_DOCUMENTS_TO_PRISON, true);
         FeatureStubber.clearCache("businessprocesses");
         stubFeaturesFor("businessprocesses", features);
 
@@ -113,6 +113,38 @@ public class SendDocumentsToPrisonIT {
         assertThat(taskVariablesPayloadResponse.getJsonObject("workQueue").getString("value"), is("66567e81-931e-337e-a5b3-47e0b221bcc7"));
         assertThat(taskVariablesPayloadResponse.getJsonObject("deepLink").getString("value"), is("/prosecution-casefile/case-at-a-glance/".concat(CASE_ID)));
 
+    }
+
+    @Test
+    public void shouldStartHearingResultedProcessWithoutSendDocumentToPrisonTaskWhenFeatureIsDisabled() {
+        final ImmutableMap<String, Boolean> features = of("camunda-progression-hearing-resulted", true, SEND_DOCUMENTS_TO_PRISON, false);
+        FeatureStubber.clearCache("businessprocesses");
+        stubFeaturesFor("businessprocesses", features);
+
+        final String hearingId = randomUUID().toString();
+        final Integer imprisonmentCode = 1002;
+        final Metadata metadata = metadataBuilder()
+                .withName(PUBLIC_EVENT_HEARING_RESULTED)
+                .withId(randomUUID())
+                .withUserId(USER_ID)
+                .withClientCorrelationId(randomUUID().toString())
+                .build();
+
+        final JsonObject eventPayload = getEventPayload(HEARING_RESULTED_JSON, hearingId, CASE_ID, imprisonmentCode);
+
+        publicMessageClient.sendMessage(PUBLIC_EVENT_HEARING_RESULTED, eventPayload, metadata);
+
+        final String caseHearingId = UUID.nameUUIDFromBytes((hearingId + CASE_ID).getBytes()).toString();
+
+        final JsonArray processInstanceList = getProcessInstanceList(CASE_RESULTED_BPMN_PROCESS_NAME, caseHearingId);
+        assertThat(processInstanceList.size(), is(1));
+
+        final String processInstanceId = getProcessInstances(processInstanceList, caseHearingId).getString("id");
+        final boolean hasSendDocumentsToPrisonTask = getTaskList(processInstanceId).stream()
+                .map(taskId -> getTaskDetails(taskId))
+                .anyMatch(task -> SEND_DOCUMENTS_TO_PRISON_DEFINITION_KEY.equals(task.getString("taskDefinitionKey")));
+
+        assertThat(hasSendDocumentsToPrisonTask, is(false));
     }
 
     @Test
